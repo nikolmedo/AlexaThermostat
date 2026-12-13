@@ -30,9 +30,30 @@ standard thermostat card, automations, voice assistants and history.
 ## Features
 
 - A native climate entity with the standard Home Assistant thermostat card.
-- Heat, Cool, Heat/Cool (auto) and Off, plus an Eco preset.
+- Heat, Cool, Heat/Cool (auto) and Off, plus an Eco preset on thermostats that support Eco (the
+  Amazon Smart Thermostat does not).
 - Target temperature in heat or cool mode, low and high setpoints in heat/cool mode.
 - Current temperature and indoor humidity, as reported by the thermostat.
+- Whether the system is heating, cooling, running the fan or idle (`hvac_action`), and the
+  setpoint limits the thermostat allows.
+- On thermostats with a weekly schedule (the Amazon Smart Thermostat):
+  - **Home, Away and Sleep presets.** The preset shows the current schedule period. Choosing one
+    applies that period's temperatures from the schedule until the next scheduled period, like a
+    manual change in the Alexa app.
+  - A **Schedule** switch (off holds the current temperature) and an **Adaptive recovery**
+    switch.
+  - **Vacation**: a switch plus vacation heat and cool temperatures, working like the Alexa
+    app's vacation mode: on pauses the schedule and holds the vacation temperature (heat in heat
+    mode, cool in cool mode, both in heat/cool). Changing a vacation temperature during a vacation
+    applies it at once. Off turns the schedule back on (the Alexa app only restores a temperature
+    and leaves the schedule paused). The app keeps its own vacation switch and temperature, which
+    Home Assistant cannot see, so the two do not mirror each other; turning the schedule on
+    anywhere ends a vacation started from Home Assistant.
+  - A **Schedule period** sensor (home, away or sleep).
+  - The `alexa_thermostat.get_schedule` and `alexa_thermostat.set_schedule` actions to read and
+    edit the weekly schedule (see below).
+- Fan mode (on, auto, circulate) on the climate entity, for thermostats with a fan wire (G).
+- Display brightness and idle display brightness of the Amazon Smart Thermostat.
 - Celsius and Fahrenheit. The integration uses the unit your thermostat reports and Home
   Assistant converts the rest.
 - If Alexa rejects a command, Home Assistant tells you instead of
@@ -86,7 +107,8 @@ add.
    there, including any robot check, captcha or code Amazon asks for. The tab closes by itself
    when you are done. If no tab opens, click the link in the setup dialog.
 
-That's it. Each thermostat on your account becomes a device with one climate entity.
+That's it. Each thermostat on your account becomes a device with a climate entity, plus the
+schedule and display entities the thermostat supports.
 
 The sign-in page is served through your Home Assistant, so open the integration from a browser
 that can reach Home Assistant (the same one you are using for setup works). Allow pop-ups for
@@ -107,6 +129,97 @@ generate those codes for you:
 
 You only need this once. After the first sign-in the integration keeps the session alive with a
 refresh token.
+
+## Weekly schedule
+
+Read the schedule (temperatures are in your Home Assistant unit):
+
+```yaml
+action: alexa_thermostat.get_schedule
+target:
+  entity_id: climate.living_room_thermostat
+```
+
+Replace the entries of some weekdays. Days you leave out keep their entries; an empty list clears
+a day. Each entry starts at `time` and lasts until the next entry. `activity` (home, away, sleep)
+labels the period and feeds the presets; `fan_mode` (on, auto, circulate) is optional.
+
+```yaml
+action: alexa_thermostat.set_schedule
+target:
+  entity_id: climate.living_room_thermostat
+data:
+  days:
+    saturday:
+      - {time: "08:00", low: 68, high: 78, activity: home}
+      - {time: "23:00", low: 62, high: 80, activity: sleep}
+```
+
+The Amazon Smart Thermostat allows up to 7 entries per day.
+
+### Schedule card
+
+The integration ships a dashboard card that shows and edits the weekly schedule. It loads
+automatically, so there is no resource to add. Edit a dashboard, **Add card**, and search for
+**Alexa Thermostat schedule**, or use YAML:
+
+```yaml
+type: custom:alexa-thermostat-schedule-card
+entity: switch.living_room_thermostat_schedule
+title: Living room   # optional
+```
+
+Each day lists its periods (start time, Home/Away/Sleep, heat and cool temperatures). Add or
+remove periods, copy a day to the weekdays, the weekend or every day, then **Save**, which calls
+`set_schedule`. Edits stay local until saved, and **Revert** discards them. The card finds the
+thermostat through the Schedule switch's device; set `climate_entity` if it cannot. After an update,
+reload the browser page once to get the new card.
+
+### Read-only Markdown card
+
+Each thermostat's **Schedule** switch carries the weekly schedule in its `days` attribute
+(refreshed hourly and after every change), so a Markdown card can show it too. List your Schedule
+switches on the first line; identical consecutive days are merged:
+
+```yaml
+type: markdown
+title: Thermostat schedules
+content: |
+  {%- set entities = ['switch.living_room_thermostat_schedule'] %}
+  {%- set icons = {'home': '🏠', 'away': '🚶', 'sleep': '🌙'} %}
+  {%- for e in entities %}
+  {%- set days = state_attr(e, 'days') or {} %}
+  {%- set u = state_attr(e, 'temperature_unit') or '' %}
+  {%- set rows = namespace(list=[]) %}
+  {%- for d, entries in days.items() %}
+  {%- set t = namespace(s='') %}
+  {%- for x in entries %}
+  {%- set t.s = t.s ~ (' · ' if not loop.first else '') ~ '**' ~ x.time ~ '** ' ~ icons.get(x.activity, '') ~ ' ' ~ (x.low | round(0) | int) ~ '–' ~ (x.high | round(0) | int) ~ u %}
+  {%- endfor %}
+  {%- set rows.list = rows.list + [[d[:3] | title, t.s or '—']] %}
+  {%- endfor %}
+  {%- set g = namespace(out=[], start=none, end=none, txt=none) %}
+  {%- for r in rows.list %}
+  {%- if r[1] == g.txt %}{% set g.end = r[0] %}
+  {%- else %}
+  {%- if g.txt is not none %}{% set g.out = g.out + [[g.start ~ ('–' ~ g.end if g.end != g.start else ''), g.txt]] %}{% endif %}
+  {%- set g.start, g.end, g.txt = r[0], r[0], r[1] %}
+  {%- endif %}
+  {%- endfor %}
+  {%- if g.txt is not none %}{% set g.out = g.out + [[g.start ~ ('–' ~ g.end if g.end != g.start else ''), g.txt]] %}{% endif %}
+
+  #### {{ state_attr(e, 'friendly_name') | replace(' Schedule', '') }}{{ ' — ⏸ paused' if is_state(e, 'off') else '' }}
+
+  | Days | Schedule |
+  |:--|:--|
+  {%- for r in g.out %}
+  | {{ r[0] }} | {{ r[1] }} |
+  {%- endfor %}
+  {%- if not days %}
+  | | *schedule not read yet* |
+  {%- endif %}
+  {% endfor %}
+```
 
 ## Options
 
@@ -170,8 +283,9 @@ logs and the diagnostics file.
   change more often than the thermostat API itself.
 - State is polled (every 60 seconds by default). Changes made in the Alexa app show up on the
   next poll.
-- The thermostat does not report whether it is currently heating or cooling, so there is no
-  `hvac_action`.
+- Without a fan wire (G terminal) the thermostat cannot run the fan on its own, so no fan mode is
+  offered.
+- Alexa's account-wide Home Modes (Home, Away, Night, Vacation routines) are not supported.
 - Signing in needs a browser that can reach your Home Assistant, because Amazon's pages are
   passed through it.
 

@@ -9,10 +9,12 @@ from aiohttp import ClientError
 import pytest
 
 from custom_components.alexa_thermostat.api import (
+    WEEKDAYS,
     AlexaAuthError,
     AlexaCommandError,
     AlexaConnectionError,
     AlexaThermostatClient,
+    RangeSetting,
     Temperature,
     TemperatureScale,
     ThermostatDevice,
@@ -253,3 +255,78 @@ async def test_network_errors_raise_connection_error(
     auth.session.queue_error(error)
     with pytest.raises(AlexaConnectionError):
         await client.async_get_thermostats()
+
+
+async def test_weekly_schedule_round_trip_payload(
+    auth: FakeAuth, client: AlexaThermostatClient, device: ThermostatDevice
+) -> None:
+    """Writes use activityType.type and fanSetting, the shape Alexa accepted live."""
+    auth.session.queue(load_fixture("weekly_schedule.json"))
+    schedule = await client.async_get_weekly_schedule(device)
+    assert _last_request(auth) == {
+        "endpointId": ENDPOINT_ID,
+        "featureName": "thermostatSchedule",
+        "featureOperationName": "getWeeklySchedule",
+    }
+
+    auth.session.queue(load_fixture("set_success.json"))
+    await client.async_set_weekly_schedule(device, schedule)
+
+    request = _last_request(auth)
+    assert request["featureOperationName"] == "setWeeklySchedule"
+    weekly = request["payload"]["weeklySchedule"]
+    assert weekly["temperatureScale"] == "FAHRENHEIT"
+    assert weekly["Monday"][0] == {
+        "startTimeInMinutes": 420,
+        "setpoints": {"lowerSetpoint": 68, "upperSetpoint": 80},
+        "fanSetting": {"mode": "AUTO"},
+        "activityType": {"type": "HOME"},
+    }
+    assert set(weekly) == {"temperatureScale", *WEEKDAYS}
+
+
+async def test_schedule_settings_and_range_payloads(
+    auth: FakeAuth, client: AlexaThermostatClient, device: ThermostatDevice
+) -> None:
+    """Schedule switches and display brightness send the payloads Alexa accepted."""
+    auth.session.queue(load_fixture("set_success.json"))
+
+    await client.async_set_schedule_enabled(device, False)
+    assert _last_request(auth)["payload"] == {"scheduleEnabled": False}
+    assert _last_request(auth)["featureOperationName"] == "setScheduleState"
+
+    await client.async_set_adaptive_recovery(device, True)
+    assert _last_request(auth)["payload"] == {"adaptiveRecoveryEnabled": True}
+
+    await client.async_set_range_value(device, RangeSetting("2", 3.0, 0.0, 5.0), 4.0)
+    assert _last_request(auth) == {
+        "endpointId": ENDPOINT_ID,
+        "featureName": "range",
+        "featureOperationName": "setRangeValue",
+        "instance": "2",
+        "payload": {"rangeValue": 4},
+    }
+
+
+async def test_set_fan_mode_payload(
+    auth: FakeAuth, client: AlexaThermostatClient, device: ThermostatDevice
+) -> None:
+    """The fan mode is a setMode on the mode feature's instance."""
+    auth.session.queue(load_fixture("set_success.json"))
+    await client.async_set_fan_mode(device, "5", "3")
+    assert _last_request(auth) == {
+        "endpointId": ENDPOINT_ID,
+        "featureName": "mode",
+        "featureOperationName": "setMode",
+        "instance": "5",
+        "payload": {"mode": "3"},
+    }
+
+
+async def test_state_query_reads_fresh_values(
+    auth: FakeAuth, client: AlexaThermostatClient
+) -> None:
+    """The cached read never returns the fan mode, so the state query asks for LOW latency."""
+    auth.session.queue(load_fixture("state_smart_thermostat.json"))
+    await client.async_get_state(ENDPOINT_ID)
+    assert "features(latencyToleranceValue: LOW)" in auth.session.calls[-1]["json"]["query"]

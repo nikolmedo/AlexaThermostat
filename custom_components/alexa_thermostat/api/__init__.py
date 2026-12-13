@@ -11,7 +11,7 @@ from .auth import (
     is_one_time_code,
     normalize_otp_input,
 )
-from .client import AlexaThermostatClient, setpoint_payload
+from .client import AlexaThermostatClient, setpoint_payload, weekly_schedule_payload
 from .exceptions import (
     AlexaApiError,
     AlexaAuthError,
@@ -21,15 +21,24 @@ from .exceptions import (
     AlexaInvalidOtpSecret,
 )
 from .models import (
+    WEEKDAYS,
+    ActivityType,
+    FanMode,
     Operation,
+    RangeSetting,
+    ScheduleEntry,
     Temperature,
+    TemperatureBounds,
     TemperatureScale,
     ThermostatDevice,
     ThermostatMode,
     ThermostatState,
+    WeeklySchedule,
 )
 
 __all__ = [
+    "WEEKDAYS",
+    "ActivityType",
     "AlexaApiError",
     "AlexaAuth",
     "AlexaAuthError",
@@ -39,13 +48,19 @@ __all__ = [
     "AlexaInvalidOtpSecret",
     "AlexaSignInProxy",
     "AlexaThermostatClient",
+    "FanMode",
     "Operation",
+    "RangeSetting",
+    "ScheduleEntry",
     "Temperature",
+    "TemperatureBounds",
     "TemperatureScale",
     "ThermostatDevice",
     "ThermostatMode",
     "ThermostatState",
+    "WeeklySchedule",
     "is_one_time_code",
     "normalize_otp_input",
     "setpoint_payload",
+    "weekly_schedule_payload",
 ]
