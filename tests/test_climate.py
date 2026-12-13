@@ -41,7 +41,11 @@ from custom_components.alexa_thermostat.api import (
     TemperatureScale,
     ThermostatMode,
 )
-from custom_components.alexa_thermostat.api.parser import parse_thermostat_state
+from custom_components.alexa_thermostat.api.parser import (
+    parse_thermostat_state,
+    parse_thermostats,
+)
+from custom_components.alexa_thermostat.climate import AlexaThermostatClimate
 
 from .conftest import load_fixture
 
@@ -337,3 +341,21 @@ async def test_eco_with_unknown_previous_mode(
 
     await _call(hass, SERVICE_TURN_ON)
     assert mock_client.async_set_mode.call_args.args[1] is ThermostatMode.AUTO
+
+
+@pytest.mark.parametrize("fixture", ["state_heat.json", "state_auto_celsius.json"])
+def test_native_temperature_names_match_the_legacy_ones(fixture: str) -> None:
+    """Home Assistant 2026.12 reads native_*; older versions read the legacy names."""
+    device = parse_thermostats(load_fixture("endpoints.json"))[0]
+    coordinator = MagicMock()
+    coordinator.data = {device.endpoint_id: parse_thermostat_state(load_fixture(fixture))}
+    entity = AlexaThermostatClimate(coordinator, device)
+    for name in (
+        "temperature_unit",
+        "current_temperature",
+        "target_temperature",
+        "target_temperature_low",
+        "target_temperature_high",
+    ):
+        assert getattr(entity, name) == getattr(entity, f"native_{name}")
+    assert entity.native_current_temperature is not None

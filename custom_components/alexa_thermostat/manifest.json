@@ -1,6 +1,9 @@
 {
   "domain": "alexa_thermostat",
   "name": "Alexa Thermostat",
+  "after_dependencies": [
+    "frontend"
+  ],
   "codeowners": [
     "@nikolmedo"
   ],

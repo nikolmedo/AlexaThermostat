@@ -1,0 +1,304 @@
+{
+  "data": {
+    "endpoint": {
+      "features": [
+        {
+          "name": "connectivity",
+          "instance": null,
+          "properties": [
+            {
+              "name": "reachability"
+            }
+          ],
+          "configuration": null
+        },
+        {
+          "name": "temperatureSensor",
+          "instance": null,
+          "properties": [
+            {
+              "name": "temperature",
+              "value": {
+                "value": 68.0,
+                "scale": "FAHRENHEIT"
+              }
+            }
+          ],
+          "configuration": null
+        },
+        {
+          "name": "mode",
+          "instance": "5",
+          "properties": [
+            {
+              "name": "mode",
+              "modeValue": null
+            }
+          ],
+          "configuration": {
+            "friendlyName": {
+              "value": {
+                "text": "Fan Mode"
+              }
+            },
+            "modeOptions": [
+              {
+                "value": "1",
+                "modeResources": {
+                  "friendlyName": {
+                    "value": {
+                      "text": "On"
+                    }
+                  }
+                }
+              },
+              {
+                "value": "2",
+                "modeResources": {
+                  "friendlyName": {
+                    "value": {
+                      "text": "Auto"
+                    }
+                  }
+                }
+              },
+              {
+                "value": "3",
+                "modeResources": {
+                  "friendlyName": {
+                    "value": {
+                      "text": "Circulate"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "name": "range",
+          "instance": "1",
+          "properties": [
+            {
+              "name": "rangeValue",
+              "rangeValue": {
+                "value": 1.0
+              }
+            }
+          ],
+          "configuration": {
+            "friendlyName": {
+              "value": {
+                "text": "Active Brightness"
+              }
+            },
+            "supportedRange": {
+              "minimumValue": 1.0,
+              "maximumValue": 5.0,
+              "precision": 1.0
+            }
+          }
+        },
+        {
+          "name": "range",
+          "instance": "2",
+          "properties": [
+            {
+              "name": "rangeValue",
+              "rangeValue": {
+                "value": 3.0
+              }
+            }
+          ],
+          "configuration": {
+            "friendlyName": {
+              "value": {
+                "text": "Inactive Brightness"
+              }
+            },
+            "supportedRange": {
+              "minimumValue": 0.0,
+              "maximumValue": 5.0,
+              "precision": 1.0
+            }
+          }
+        },
+        {
+          "name": "endpointHealth",
+          "instance": null,
+          "properties": [
+            {
+              "name": "connectivity"
+            }
+          ],
+          "configuration": null
+        },
+        {
+          "name": "statusCode",
+          "instance": null,
+          "properties": null,
+          "configuration": null
+        },
+        {
+          "name": "inventory",
+          "instance": "10",
+          "properties": null,
+          "configuration": null
+        },
+        {
+          "name": "automationManagement",
+          "instance": null,
+          "properties": null,
+          "configuration": null
+        },
+        {
+          "name": "demandResponse",
+          "instance": null,
+          "properties": null,
+          "configuration": null
+        },
+        {
+          "name": "thermostatSchedule",
+          "instance": null,
+          "properties": [
+            {
+              "name": "scheduleEnabled",
+              "thermostatScheduleScheduleEnabledValue": {
+                "value": true
+              }
+            },
+            {
+              "name": "lastActivityType",
+              "thermostatScheduleLastActivityTypeValue": {
+                "value": "HOME"
+              }
+            },
+            {
+              "name": "adaptiveRecoveryEnabled",
+              "thermostatScheduleAdaptiveRecoveryEnabledValue": {
+                "value": true
+              }
+            }
+          ],
+          "configuration": {
+            "maxEntryPerDay": 7
+          }
+        },
+        {
+          "name": "hvac",
+          "instance": null,
+          "properties": [
+            {
+              "name": "coolerStage",
+              "coolerStageValue": {
+                "value": "OFF"
+              }
+            },
+            {
+              "name": "primaryHeaterStage",
+              "primaryHeaterStageValue": {
+                "value": "OFF"
+              }
+            }
+          ],
+          "configuration": {
+            "numberOfFanStage": null
+          }
+        },
+        {
+          "name": "humiditySensor",
+          "instance": null,
+          "properties": [
+            {
+              "name": "relativeHumidity",
+              "relativeHumidityValue": {
+                "value": 49.0
+              }
+            }
+          ],
+          "configuration": null
+        },
+        {
+          "name": "thermostat",
+          "instance": null,
+          "properties": [
+            {
+              "name": "upperSetpoint",
+              "value": {
+                "value": 82.0,
+                "scale": "FAHRENHEIT"
+              }
+            },
+            {
+              "name": "adaptiveRecoveryStatus"
+            },
+            {
+              "name": "targetSetpoint",
+              "value": {
+                "value": 68.0,
+                "scale": "FAHRENHEIT"
+              }
+            },
+            {
+              "name": "lowerSetpoint",
+              "value": {
+                "value": 68.0,
+                "scale": "FAHRENHEIT"
+              }
+            },
+            {
+              "name": "thermostatMode",
+              "thermostatModeValue": "HEAT"
+            }
+          ],
+          "configuration": {
+            "supportedModes": [
+              "HEAT",
+              "COOL",
+              "AUTO",
+              "OFF"
+            ]
+          }
+        },
+        {
+          "name": "thermostatConfiguration",
+          "instance": null,
+          "properties": [
+            {
+              "name": "setupState"
+            },
+            {
+              "name": "allowedTemperatureRange",
+              "thermostatAllowedTemperatureRangeValue": {
+                "heating": {
+                  "minimum": {
+                    "value": 40.0,
+                    "scale": "FAHRENHEIT"
+                  },
+                  "maximum": {
+                    "value": 87.0,
+                    "scale": "FAHRENHEIT"
+                  }
+                },
+                "cooling": {
+                  "minimum": {
+                    "value": 53.0,
+                    "scale": "FAHRENHEIT"
+                  },
+                  "maximum": {
+                    "value": 90.0,
+                    "scale": "FAHRENHEIT"
+                  }
+                }
+              }
+            },
+            {
+              "name": "temperatureScale"
+            }
+          ],
+          "configuration": {}
+        }
+      ]
+    }
+  }
+}

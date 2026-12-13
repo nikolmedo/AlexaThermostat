@@ -36,3 +36,6 @@ MAX_SCAN_INTERVAL: Final = 3600
 
 # Alexa needs a moment before a command shows up in its state API.
 COMMAND_SETTLE_DELAY: Final = timedelta(seconds=15)
+
+# The weekly schedule changes rarely; read it far less often than the state.
+SCHEDULE_REFRESH_INTERVAL: Final = timedelta(hours=1)
