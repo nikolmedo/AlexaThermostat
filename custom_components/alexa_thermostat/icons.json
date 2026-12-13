@@ -1,0 +1,47 @@
+{
+  "entity": {
+    "number": {
+      "active_brightness": {
+        "default": "mdi:brightness-6"
+      },
+      "inactive_brightness": {
+        "default": "mdi:brightness-4"
+      },
+      "vacation_heat": {
+        "default": "mdi:thermometer-chevron-up"
+      },
+      "vacation_cool": {
+        "default": "mdi:thermometer-chevron-down"
+      }
+    },
+    "sensor": {
+      "schedule_period": {
+        "default": "mdi:calendar-clock",
+        "state": {
+          "home": "mdi:home",
+          "away": "mdi:home-export-outline",
+          "sleep": "mdi:sleep"
+        }
+      }
+    },
+    "switch": {
+      "schedule": {
+        "default": "mdi:calendar-clock"
+      },
+      "adaptive_recovery": {
+        "default": "mdi:clock-fast"
+      },
+      "vacation": {
+        "default": "mdi:airplane"
+      }
+    }
+  },
+  "services": {
+    "get_schedule": {
+      "service": "mdi:calendar-search"
+    },
+    "set_schedule": {
+      "service": "mdi:calendar-edit"
+    }
+  }
+}

@@ -9,6 +9,7 @@ from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.const import CONF_EMAIL
 from homeassistant.core import HomeAssistant
 
+from .api import ThermostatState
 from .const import CONF_DEVICE_UUID, CONF_TOKENS
 from .coordinator import AlexaThermostatConfigEntry
 
@@ -24,7 +25,12 @@ async def async_get_config_entry_diagnostics(
     thermostats = [
         {
             "device": {**asdict(device), "operations": sorted(device.operations)},
-            "state": asdict(states[endpoint_id]) if endpoint_id in states else None,
+            "state": _state(states[endpoint_id]) if endpoint_id in states else None,
+            "schedule": (
+                asdict(coordinator.schedules[endpoint_id])
+                if endpoint_id in coordinator.schedules
+                else None
+            ),
         }
         for endpoint_id, device in coordinator.devices.items()
     ]
@@ -34,3 +40,10 @@ async def async_get_config_entry_diagnostics(
         "last_update_success": coordinator.last_update_success,
         "thermostats": async_redact_data(thermostats, TO_REDACT),
     }
+
+
+def _state(state: ThermostatState) -> dict[str, Any]:
+    data = asdict(state)
+    if state.supported_modes is not None:
+        data["supported_modes"] = sorted(state.supported_modes)
+    return data

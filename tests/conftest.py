@@ -14,6 +14,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components.alexa_thermostat.api.parser import (
     parse_thermostat_state,
     parse_thermostats,
+    parse_weekly_schedule,
 )
 from custom_components.alexa_thermostat.const import (
     CONF_AMAZON_DOMAIN,
@@ -79,12 +80,20 @@ def mock_client() -> Generator[MagicMock]:
         client.async_get_state = AsyncMock(
             return_value=parse_thermostat_state(load_fixture("state_heat.json"))
         )
+        client.async_get_weekly_schedule = AsyncMock(
+            return_value=parse_weekly_schedule(load_fixture("weekly_schedule.json"))
+        )
         for name in (
             "async_set_target_temperature",
             "async_set_temperature_range",
             "async_set_mode",
             "async_turn_on",
             "async_turn_off",
+            "async_set_weekly_schedule",
+            "async_set_schedule_enabled",
+            "async_set_adaptive_recovery",
+            "async_set_range_value",
+            "async_set_fan_mode",
         ):
             setattr(client, name, AsyncMock())
         yield client

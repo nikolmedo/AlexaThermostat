@@ -25,7 +25,16 @@ custom_components/alexa_thermostat/
   config_flow.py       user / reauth_confirm -> sign_in (external step) -> finish + options flow
   proxy_view.py        Unauthenticated proxy and callback views for the browser sign-in
   coordinator.py       DataUpdateCoordinator + optimistic overlay (apply_optimistic)
-  climate.py           The climate entity (HA <-> Alexa mode/setpoint mapping)
+  entity.py            Base entity: device info, availability, API error -> HA error
+  climate.py           Climate entity, presets, hvac_action, get/set_schedule services
+  schedule.py          Schedule -> dict for get_schedule and the Schedule switch attribute
+  switch.py            Schedule and adaptive recovery switches
+  number.py            Display brightness numbers
+  sensor.py            Schedule period sensor
+  vacation.py          Vacation hold (schedule off + vacation temperatures kept in HA)
+  card.py              Serves frontend/ and loads the card on every dashboard (once per run)
+  frontend/alexa-thermostat-schedule-card.js  Schedule editor card. Plain JS, no build step
+  services.yaml        get_schedule / set_schedule (entity services on climate)
   diagnostics.py       Redacted diagnostics
   const.py             Config keys, defaults, Amazon domains
   manifest.json        Keep "domain", "name" first, then alphabetical (hassfest enforces it)
@@ -58,6 +67,9 @@ setup:   AlexaAuth.async_resume() (refresh token) -> client.async_get_thermostat
          -> coordinator first refresh -> one AlexaThermostatClimate per device
 poll:    coordinator._async_update_data -> client.async_get_state(endpoint_id) per device
          (a failing device is left out and goes unavailable; only all-failed is UpdateFailed)
+         -> client.async_get_weekly_schedule every SCHEDULE_REFRESH_INTERVAL (1 hour) for
+         thermostats that report scheduleEnabled; a failed schedule read is only logged.
+         The Schedule switch exposes the cached schedule as the `days` attribute
 command: climate.async_set_* -> client.async_set_* -> raise_for_command_errors
          -> coordinator.apply_optimistic(endpoint_id, field=value)
 ```
@@ -96,8 +108,56 @@ Response path `data.endpoint.features[]`, each with `name` and `properties[]`:
 | feature `power` | `powerStateValue` (`ON`/`OFF`) | `power_on` |
 | feature `range` with `configuration.friendlyName.value.text == "Indoor humidity"` | `rangeValue.value` | `humidity` |
 
+| feature `humiditySensor`, property `relativeHumidity` | `relativeHumidityValue.value` | `humidity` |
+| feature `hvac`: `primaryHeaterStage`, `auxiliaryHeaterStage`, `coolerStage`, `fanStage` | `<name>Value.value` (`STAGE_1`, `STAGE_2`, `ON`, `OFF`, `UNKNOWN`) | `heater_stage`, ... (climate `hvac_action`) |
+| feature `thermostatSchedule`: `scheduleEnabled`, `adaptiveRecoveryEnabled` | `thermostatSchedule<Name>Value.value` (bool) | `schedule_enabled`, `adaptive_recovery_enabled` |
+| feature `thermostatSchedule`, property `lastActivityType` | `thermostatScheduleLastActivityTypeValue.value` (`HOME`, `AWAY`, `SLEEP`) | `activity` |
+| feature `thermostatSchedule`, configuration | `maxEntryPerDay` (7 on the Amazon Smart Thermostat) | `max_schedule_entries` |
+| feature `thermostat`, configuration | `supportedModes` (Amazon Smart Thermostat: HEAT, COOL, AUTO, OFF; no ECO) | `supported_modes` |
+| feature `thermostatConfiguration`, property `allowedTemperatureRange` | `heating`/`cooling` `{minimum, maximum}` | `heating_bounds`, `cooling_bounds` |
+| feature `range` named "Active/Inactive Brightness" (instances 1 and 2) | `rangeValue.value`, `supportedRange` | `active_brightness`, `inactive_brightness` |
+
 `value` can arrive as a string; the parser converts it. An empty or null `features` means
 "State not available" and raises `AlexaApiError`.
+
+Feature `operations` are empty in the discovery query for every feature except `thermostat`, but
+the state query lists them (for example `thermostatSchedule` has `getWeeklySchedule`,
+`setWeeklySchedule`, `setScheduleState`, `setAdaptiveRecovery`). Gate entities on reported
+properties, not on discovered operations.
+
+**Read state with `features(latencyToleranceValue: LOW)`.** The default (cached) read answers
+`NOT_FOUND` for the fan mode; LOW asks the device and is just as fast (about 0.2 s). Fan mode is
+feature `mode` (instance 5 on the Amazon Smart Thermostat) whose configuration is named "Fan
+Mode", options "1" On, "2" Auto, "3" Circulate. Alexa lists that feature even when no fan wire
+(G) is connected; then the `hvac` configuration has no `numberOfFanStage`, there is no `fanStage`
+property, and the fan mode answers `NOT_FOUND` even with LOW. `ThermostatState.has_fan_control`
+checks this. (`thermostatConfiguration/getComponentConfiguration`, which should list terminals,
+answers `INTERNAL_SERVER_ERROR`.) Set it with:
+
+```json
+{"endpointId": "amzn1.alexa.endpoint.<id>", "featureName": "mode", "instance": "5",
+ "featureOperationName": "setMode", "payload": {"mode": "2"}}
+```
+
+### Weekly schedule
+
+Read with the same `setEndpointFeatures` mutation (`GET_WEEKLY_SCHEDULE_MUTATION` selects
+`responsePayload ... on WeeklyScheduleResponse`), feature `thermostatSchedule`, operation
+`getWeeklySchedule`, no payload. Days are `Monday` ... `Sunday` arrays of
+`{startTimeInMinutes, setpoints {lowerSetpoint, upperSetpoint}, fanSetting {mode},
+activityType {activityType}}`, numbers in `temperatureScale`.
+
+Writes (`setWeeklySchedule`) must use the Alexa.ThermostatController.Schedule directive shape,
+which differs from the read shape in one field: the activity is `{"type": "HOME"}`, not
+`{"activityType": "HOME"}`. Anything else answers `BAD_REQUEST "request was invalid"`:
+
+```json
+{"weeklySchedule": {"temperatureScale": "FAHRENHEIT",
+  "Monday": [{"startTimeInMinutes": 420,
+              "setpoints": {"lowerSetpoint": 68, "upperSetpoint": 80},
+              "fanSetting": {"mode": "AUTO"}, "activityType": {"type": "HOME"}}],
+  "Tuesday": [], "...": "all seven days"}}
+```
 
 ### Commands (`SET_ENDPOINT_FEATURES_MUTATION`)
 
@@ -118,6 +178,15 @@ Variables: `{"featureControlRequests": [request]}`. Exact requests:
 
 {"endpointId": "amzn1.alexa.endpoint.<id>", "featureName": "power",
  "featureOperationName": "turnOff"}
+
+{"endpointId": "amzn1.alexa.endpoint.<id>", "featureName": "thermostatSchedule",
+ "featureOperationName": "setScheduleState", "payload": {"scheduleEnabled": true}}
+
+{"endpointId": "amzn1.alexa.endpoint.<id>", "featureName": "thermostatSchedule",
+ "featureOperationName": "setAdaptiveRecovery", "payload": {"adaptiveRecoveryEnabled": true}}
+
+{"endpointId": "amzn1.alexa.endpoint.<id>", "featureName": "range", "instance": "2",
+ "featureOperationName": "setRangeValue", "payload": {"rangeValue": 3}}
 ```
 
 Success means `data.setEndpointFeatures.errors` is empty. Alexa answers **HTTP 200 even when it
@@ -146,6 +215,13 @@ rejects a command** (for example `{"errors": [{"code": "BAD_REQUEST"}]}`), so
   `turnOff` only when Alexa rejects it (OFF through the mode is unreliable on some thermostats).
 - **AUTO is HA's `heat_cool`**, with low/high setpoints. A single `temperature` in AUTO raises
   `ServiceValidationError` (`single_setpoint_in_auto`). ECO is a preset, not an HVAC mode.
+- **Climate temperature names:** Home Assistant 2026.12 renamed `temperature_unit`,
+  `current_temperature` and `target_temperature[_low|_high]` to `native_*` (the old names stop
+  working in 2027.11). `climate.py` implements the `native_*` properties and keeps the old names as
+  aliases for older versions; `tests/test_climate.py` checks they agree. Drop the aliases once
+  `hacs.json` requires 2026.12. The history chart hides the single target line for the whole time
+  window if the window includes any heat/cool period, so a missing target line after AUTO is
+  expected.
 - **Rounding:** Fahrenheit setpoints are rounded to whole degrees, Celsius to 0.5.
 - **Validate before sending.** `async_set_temperature` checks the arguments (including an
   `hvac_mode` change) before any command, so a rejected call never half-applies.
@@ -186,6 +262,13 @@ rejects a command** (for example `{"errors": [{"code": "BAD_REQUEST"}]}`), so
   alexapy's own proxy computes it once, and codes expire every 30 seconds.
 - **Amazon shows the device as "Alexa Media Player".** alexapy hardcodes that name in its
   `/auth/register` payload. Cosmetic; changing it would mean patching alexapy.
+- **The schedule card is served by the integration** (`card.py`: a static path plus
+  `frontend.add_extra_js_url`, with `?v=<content hash>` so browsers drop a stale copy). `frontend` is
+  an `after_dependency`, not a dependency: the test harness has no `hass_frontend`. The card reads
+  the Schedule switch's `days` attribute and saves through `set_schedule`; keep the attribute shape
+  and the service schema in step with it. Python tests cannot run it: check changes in a browser
+  against a fake `hass` object (states, entities, callService). Home Assistant core does not accept
+  frontend code in integrations, so the card would move to its own repository for core.
 - **Never read another integration's config entries or credentials** (for example Alexa Media
   Player's `oauth` tokens), not even read-only. The HACS review (hacs/default PR #12832) rejected
   that shortcut. `tests/test_config_flow.py::test_alexa_media_player_entries_are_never_read`
@@ -193,13 +276,61 @@ rejects a command** (for example `{"errors": [{"code": "BAD_REQUEST"}]}`), so
 - **Config flow sessions** are closed after a failed sign-in, on discovery failure (abort) and in
   `async_remove` (which also stops the proxy) when the user abandons the dialog.
 
+## Exploring the API
+
+The GraphQL endpoint answers full schema introspection (graphql-java, about 1400 types), so start
+there instead of guessing field names. `setEndpointFeaturesV2` exists but answers `FORBIDDEN` for
+ordinary accounts; use V1 `setEndpointFeatures`, which also carries "get" operations. The Alexa
+web app is retired (alexa.amazon.com only shows a QR code), so app traffic can only be captured
+from the phone. `scripts/probe_alexa_api.py` (if present) reuses an installed entry's sign-in.
+
+Not available on the Amazon Smart Thermostat (tested 2026-12-13): `thermostatAutomation`
+`getPreferredTemperatures` / `getEnabledAutomationTypes` ("request is invalid"); Alexa Home Modes
+(`homeModeDetails`, `setHomeModeState`) are account-wide routines, not thermostat state.
+
+### Vacation (Alexa app)
+
+Observed on 2026-12-13 by watching the state while toggling vacation in the app: **on** sends
+`setScheduleState false`, then `setTargetSetpoint` with the vacation temperature (HEAT mode, single
+setpoint); **changing the vacation temperature** sends a new setpoint at once; **off** sends a
+setpoint with the current schedule period's temperature and leaves `scheduleEnabled` false. The
+vacation flag and temperature are stored by the app, not on the thermostat, and nothing in the
+GraphQL schema exposes them. `vacation.py` reproduces it with settings kept in Home Assistant.
+
+The app's vacation is unreliable, so do not try to mirror it. In one session: "off" left the
+schedule paused; after the schedule was re-enabled through the API, the app still showed vacation
+on and the vacation temperature (45°F) was re-applied two minutes later, from the app or the cloud;
+a second "off" sent nothing at all, leaving that temperature held. The app's flag tracks neither
+`scheduleEnabled` nor the setpoints.
+
+## Verified against a real device (Amazon Smart Thermostat, 2026-12-13)
+
+- `setThermostatMode` with `ECO` answers `INVALID_VALUE`: the thermostat has no ECO mode (its
+  `supportedModes` omit it), so the Eco preset is hidden when `supportedModes` lacks ECO.
+- `getWeeklySchedule`, `setWeeklySchedule` (identical schedule re-sent and read back unchanged),
+  `setScheduleState`, `setAdaptiveRecovery`, `setRangeValue` (instances 1 and 2) and fan
+  `setMode`, each sent with the current value.
+- `setScheduleState true` on a paused schedule: `scheduleEnabled` reads true within seconds.
+- Changed values, each read back at once and then restored: `setWeeklySchedule` (one entry's
+  lower setpoint 70 -> 71), `setAdaptiveRecovery false`, fan `setMode` "3" (Circulate).
+- A schedule write applies at once: changing the entry in effect moved `targetSetpoint` within a
+  second. Each entry's own setpoints are followed (only Sunday's Home entry differed from the other
+  days). There is no separate Home/Away/Sleep temperature on the thermostat; the app's single value
+  per activity is a presentation of the entries, so the card's per-period temperatures are valid.
+- `setThermostatMode OFF` works (mode reads OFF at once, the heater stops); `setThermostatMode HEAT`
+  brings back the schedule's setpoint. The `power` feature answers `NOT_FOUND` for `turnOff`: the
+  Amazon Smart Thermostat has no power feature, so the `turnOff` fallback never applies to it and
+  `power_on` stays None.
+- `setThermostatMode COOL` and `AUTO` (with the room well below the cool setpoint): the mode reads
+  back at once and the thermostat takes the current schedule period's setpoints (COOL target = the
+  period's upper value; AUTO low/high = the period's pair). Switching modes rewrote the stored
+  `upperSetpoint` to the period's value.
+
 ## Unverified against a real device
 
 Confirm these on hardware before relying on them, and update this list when you do:
 
-- `setThermostatMode` with `ECO`.
-- `setThermostatMode` with `OFF` versus `turnOff` on the Amazon Smart Thermostat.
-- The `Power` fragment inside the state query (the plugin only uses it in discovery).
+- The `power` feature on thermostats other than the Amazon Smart Thermostat.
 - The browser sign-in with Home Assistant behind a reverse proxy or Nabu Casa remote access. It was
   tested end to end only on amazon.com with a local Home Assistant URL (v0.4.0-beta.3).
 
@@ -242,6 +373,8 @@ Workflow actions are pinned to commit SHAs; Dependabot (`.github/dependabot.yml`
 | New entity (for example humidity sensor) | new platform file, add it to `PLATFORMS` in `__init__.py`, translations, tests |
 | Polling or optimistic behavior | `coordinator.py`, `const.py`, `tests/test_climate.py` |
 | New config option | `config_flow.py` (OptionsFlowHandler), `const.py`, `translations/en.json` |
+| Schedule, presets, vacation, display settings | `api/parser.py`, `api/client.py`, `climate.py`, `switch.py`, `number.py`, `sensor.py`, `vacation.py`, `tests/test_schedule_features.py` |
+| Schedule card | `frontend/alexa-thermostat-schedule-card.js`, `card.py`, `tests/test_card.py` |
 
 ## Releasing
 

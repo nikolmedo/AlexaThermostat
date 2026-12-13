@@ -1,0 +1,19 @@
+get_schedule:
+  target:
+    entity:
+      integration: alexa_thermostat
+      domain: climate
+
+set_schedule:
+  target:
+    entity:
+      integration: alexa_thermostat
+      domain: climate
+  fields:
+    days:
+      required: true
+      example: >-
+        {"monday": [{"time": "07:00", "low": 68, "high": 78, "activity": "home"},
+        {"time": "22:00", "low": 62, "high": 80, "activity": "sleep"}]}
+      selector:
+        object:

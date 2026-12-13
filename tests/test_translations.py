@@ -25,8 +25,9 @@ def test_every_translation_key_used_in_code_exists() -> None:
         for path in COMPONENT.glob("*.py")
         for match in re.findall(r'translation_key="([a-z_]+)"', path.read_text(encoding="utf-8"))
     }
+    entity_keys = {key for platform in EN["entity"].values() for key in platform}
     assert used
-    assert used <= set(EN["exceptions"])
+    assert used <= set(EN["exceptions"]) | entity_keys
 
 
 def test_strings_contain_no_urls() -> None:
