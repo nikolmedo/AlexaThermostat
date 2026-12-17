@@ -9,7 +9,14 @@ from typing import Any, Protocol
 from aiohttp import ClientError, ClientSession, ClientTimeout
 
 from .exceptions import AlexaAuthError, AlexaConnectionError
-from .models import Operation, Temperature, ThermostatDevice, ThermostatMode, ThermostatState
+from .models import (
+    FanMode,
+    Operation,
+    Temperature,
+    ThermostatDevice,
+    ThermostatMode,
+    ThermostatState,
+)
 from .parser import parse_thermostat_state, parse_thermostats, raise_for_command_errors
 from .queries import (
     ENDPOINTS_QUERY,
@@ -23,6 +30,7 @@ _LOGGER = logging.getLogger(__name__)
 REQUEST_TIMEOUT = ClientTimeout(total=20)
 THERMOSTAT_FEATURE = "thermostat"
 POWER_FEATURE = "power"
+MODE_FEATURE = "mode"
 
 # The Alexa app identity sent to the GraphQL API. Since 2026-11-19 Amazon
 # answers HTTP 403 to the older agent alexapy logs in with
@@ -117,18 +125,33 @@ class AlexaThermostatClient:
         """Turn the thermostat off through the power feature."""
         await self._command(device, POWER_FEATURE, Operation.TURN_OFF)
 
+    async def async_set_fan_mode(
+        self, device: ThermostatDevice, state: ThermostatState, fan_mode: FanMode
+    ) -> None:
+        """Set the fan mode, using the option value the thermostat reported for it."""
+        await self._command(
+            device,
+            MODE_FEATURE,
+            Operation.SET_MODE,
+            {"mode": state.fan_mode_options[fan_mode]},
+            instance=state.fan_mode_instance,
+        )
+
     async def _command(
         self,
         device: ThermostatDevice,
         feature: str,
         operation: Operation,
         payload: dict[str, Any] | None = None,
+        instance: str | None = None,
     ) -> None:
         request: dict[str, Any] = {
             "endpointId": device.endpoint_id,
             "featureName": feature,
             "featureOperationName": operation.value,
         }
+        if instance is not None:
+            request["instance"] = instance
         if payload:
             request["payload"] = payload
         response = await self._graphql(

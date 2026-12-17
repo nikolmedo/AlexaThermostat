@@ -13,12 +13,16 @@ from custom_components.alexa_thermostat.api import (
     AlexaCommandError,
     AlexaConnectionError,
     AlexaThermostatClient,
+    FanMode,
     Temperature,
     TemperatureScale,
     ThermostatDevice,
     ThermostatMode,
 )
-from custom_components.alexa_thermostat.api.parser import parse_thermostats
+from custom_components.alexa_thermostat.api.parser import (
+    parse_thermostat_state,
+    parse_thermostats,
+)
 
 from .conftest import ENDPOINT_ID, load_fixture
 
@@ -160,6 +164,23 @@ async def test_set_mode_and_power_payloads(
         "endpointId": ENDPOINT_ID,
         "featureName": "power",
         "featureOperationName": "turnOff",
+    }
+
+
+async def test_set_fan_mode_payload(
+    auth: FakeAuth, client: AlexaThermostatClient, device: ThermostatDevice
+) -> None:
+    """The fan mode targets the mode feature by instance, with its option value."""
+    auth.session.queue(load_fixture("set_success.json"))
+    state = parse_thermostat_state(load_fixture("state_fan.json"))
+    await client.async_set_fan_mode(device, state, FanMode.CIRCULATE)
+
+    assert _last_request(auth) == {
+        "endpointId": ENDPOINT_ID,
+        "featureName": "mode",
+        "instance": "5",
+        "featureOperationName": "setMode",
+        "payload": {"mode": "3"},
     }
 
 

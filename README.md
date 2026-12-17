@@ -33,6 +33,14 @@ standard thermostat card, automations, voice assistants and history.
 - Heat, Cool, Heat/Cool (auto) and Off, plus an Eco preset.
 - Target temperature in heat or cool mode, low and high setpoints in heat/cool mode.
 - Current temperature and indoor humidity, as reported by the thermostat.
+- Fan mode, when a fan wire (G) is connected, with the same options as the Alexa app:
+
+  | Alexa app | Home Assistant `fan_mode` | What the fan does |
+  |---|---|---|
+  | On | `on` | Runs all the time |
+  | Auto | `auto` | Runs only while heating or cooling |
+  | Circulate | `circulate` | Runs periodically to move air around |
+
 - Celsius and Fahrenheit. The integration uses the unit your thermostat reports and Home
   Assistant converts the rest.
 - If Alexa rejects a command, Home Assistant tells you instead of

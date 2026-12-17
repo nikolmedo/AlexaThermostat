@@ -83,6 +83,7 @@ def mock_client() -> Generator[MagicMock]:
             "async_set_target_temperature",
             "async_set_temperature_range",
             "async_set_mode",
+            "async_set_fan_mode",
             "async_turn_on",
             "async_turn_off",
         ):

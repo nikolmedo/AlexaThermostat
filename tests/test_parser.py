@@ -7,6 +7,7 @@ import pytest
 from custom_components.alexa_thermostat.api import (
     AlexaApiError,
     AlexaCommandError,
+    FanMode,
     Temperature,
     TemperatureScale,
     ThermostatMode,
@@ -142,3 +143,57 @@ def test_localized_humidity_name(name: str) -> None:
         }
     }
     assert parse_thermostat_state(response).humidity == 55
+
+
+def test_parse_fan_mode_and_humidity_sensor() -> None:
+    """The fan mode options map to On, Auto and Circulate."""
+    state = parse_thermostat_state(load_fixture("state_fan.json"))
+
+    assert state.humidity == 35
+    assert state.fan_mode is FanMode.ON
+    assert state.fan_mode_options == {
+        FanMode.ON: "1",
+        FanMode.AUTO: "2",
+        FanMode.CIRCULATE: "3",
+    }
+    assert state.fan_mode_instance == "5"
+    assert state.has_fan_control
+
+
+def _feature(response: dict, name: str) -> dict:
+    features = response["data"]["endpoint"]["features"]
+    return next(feature for feature in features if feature["name"] == name)
+
+
+def test_no_fan_control_without_fan_wire() -> None:
+    """Alexa lists the fan mode without a fan wire, but leaves the stages out."""
+    response = load_fixture("state_fan.json")
+    _feature(response, "hvac")["configuration"] = {}
+    _feature(response, "mode")["properties"] = None
+
+    state = parse_thermostat_state(response)
+    assert state.fan_mode is None
+    assert not state.has_fan_control
+
+
+def test_localized_fan_mode_uses_option_values() -> None:
+    """Option values identify the fan modes when Amazon localizes their names."""
+    response = load_fixture("state_fan.json")
+    configuration = _feature(response, "mode")["configuration"]
+    configuration["friendlyName"]["value"]["text"] = "Lüftermodus"
+    for option, name in zip(
+        configuration["modeOptions"], ("Ein", "Automatisch", "Umwälzen"), strict=True
+    ):
+        option["modeResources"]["friendlyName"]["value"]["text"] = name
+
+    state = parse_thermostat_state(response)
+    assert state.fan_mode is FanMode.ON
+    assert state.fan_mode_options[FanMode.CIRCULATE] == "3"
+
+
+def test_other_mode_features_are_not_the_fan() -> None:
+    """A mode feature with another name is ignored."""
+    response = load_fixture("state_fan.json")
+    name = _feature(response, "mode")["configuration"]["friendlyName"]["value"]
+    name["text"] = "Display Mode"
+    assert not parse_thermostat_state(response).has_fan_control

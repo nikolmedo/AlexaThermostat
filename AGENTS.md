@@ -95,6 +95,9 @@ Response path `data.endpoint.features[]`, each with `name` and `properties[]`:
 | property `thermostatMode` | `thermostatModeValue` (`HEAT`, `COOL`, `AUTO`, `ECO`, `OFF`) | `mode` |
 | feature `power` | `powerStateValue` (`ON`/`OFF`) | `power_on` |
 | feature `range` with `configuration.friendlyName.value.text == "Indoor humidity"` | `rangeValue.value` | `humidity` |
+| feature `humiditySensor`, property `relativeHumidity` (Amazon Smart Thermostat) | `relativeHumidityValue.value` | `humidity` |
+| feature `mode` with `configuration.friendlyName.value.text == "Fan Mode"` | `modeValue.value` (`"1"` On, `"2"` Auto, `"3"` Circulate) | `fan_mode` |
+| feature `hvac`, configuration | `numberOfFanStage` (missing when no fan wire is connected) | `fan_stages` |
 
 `value` can arrive as a string; the parser converts it. An empty or null `features` means
 "State not available" and raises `AlexaApiError`.
@@ -118,6 +121,9 @@ Variables: `{"featureControlRequests": [request]}`. Exact requests:
 
 {"endpointId": "amzn1.alexa.endpoint.<id>", "featureName": "power",
  "featureOperationName": "turnOff"}
+
+{"endpointId": "amzn1.alexa.endpoint.<id>", "featureName": "mode", "instance": "5",
+ "featureOperationName": "setMode", "payload": {"mode": "2"}}
 ```
 
 Success means `data.setEndpointFeatures.errors` is empty. Alexa answers **HTTP 200 even when it
@@ -153,8 +159,13 @@ rejects a command** (for example `{"errors": [{"code": "BAD_REQUEST"}]}`), so
   `unknown_previous_mode`; `turn_on` falls back to AUTO (heat/cool).
 - **Amazon region is validated** against `AMAZON_DOMAIN_PATTERN` in `config_flow.py` because it
   becomes the login and API host.
-- **Humidity** is a generic `range` feature found by a localized friendly name; the parser matches
-  keywords (`HUMIDITY_KEYWORDS`). Add a keyword when a region's name is missed.
+- **Fan mode** is a generic `mode` feature found by a localized friendly name (`FAN_KEYWORDS`). Its
+  options are numbers; `FAN_OPTION_VALUES` in `api/parser.py` says which is which. Send back the
+  `instance` read from the state. Alexa lists the feature even without a fan wire (G), so the
+  entity checks `ThermostatState.has_fan_control`.
+- **Humidity** comes from `humiditySensor` on the Amazon Smart Thermostat. On others it is a generic
+  `range` feature found by a localized friendly name; the parser matches keywords
+  (`HUMIDITY_KEYWORDS`). Add a keyword when a region's name is missed.
 - **hassfest rules that bit us:** entries under `exceptions` in `translations/en.json` must be
   objects (`{"message": "..."}`), not strings. Do not add `categories` to `manifest.json`: the
   hassfest action rejects it as an unknown key (HACS only warns when it is missing).

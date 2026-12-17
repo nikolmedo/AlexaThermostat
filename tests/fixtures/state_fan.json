@@ -1,0 +1,119 @@
+{
+  "data": {
+    "endpoint": {
+      "features": [
+        {
+          "name": "temperatureSensor",
+          "instance": null,
+          "properties": [
+            {
+              "name": "temperature",
+              "value": {
+                "value": 78,
+                "scale": "FAHRENHEIT"
+              }
+            }
+          ],
+          "configuration": null
+        },
+        {
+          "name": "humiditySensor",
+          "instance": null,
+          "properties": [
+            {
+              "name": "relativeHumidity",
+              "relativeHumidityValue": {
+                "value": 35.0
+              }
+            }
+          ],
+          "configuration": null
+        },
+        {
+          "name": "thermostat",
+          "instance": null,
+          "properties": [
+            {
+              "name": "thermostatMode",
+              "thermostatModeValue": "AUTO"
+            },
+            {
+              "name": "lowerSetpoint",
+              "value": {
+                "value": 77,
+                "scale": "FAHRENHEIT"
+              }
+            },
+            {
+              "name": "upperSetpoint",
+              "value": {
+                "value": 81,
+                "scale": "FAHRENHEIT"
+              }
+            }
+          ],
+          "configuration": null
+        },
+        {
+          "name": "mode",
+          "instance": "5",
+          "properties": [
+            {
+              "name": "mode",
+              "modeValue": {
+                "value": "1"
+              }
+            }
+          ],
+          "configuration": {
+            "friendlyName": {
+              "value": {
+                "text": "Fan Mode"
+              }
+            },
+            "modeOptions": [
+              {
+                "value": "1",
+                "modeResources": {
+                  "friendlyName": {
+                    "value": {
+                      "text": "On"
+                    }
+                  }
+                }
+              },
+              {
+                "value": "2",
+                "modeResources": {
+                  "friendlyName": {
+                    "value": {
+                      "text": "Auto"
+                    }
+                  }
+                }
+              },
+              {
+                "value": "3",
+                "modeResources": {
+                  "friendlyName": {
+                    "value": {
+                      "text": "Circulate"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "name": "hvac",
+          "instance": null,
+          "properties": [],
+          "configuration": {
+            "numberOfFanStage": 1
+          }
+        }
+      ]
+    }
+  }
+}

@@ -34,9 +34,16 @@ query getThermostatStates($endpointId: String!) {
         ... on TemperatureSensor { value { value scale } }
         ... on ThermostatMode { thermostatModeValue }
         ... on Power { powerStateValue }
+        ... on RelativeHumidity { relativeHumidityValue { value } }
+        ... on Mode { modeValue { value } }
       }
       configuration {
         ... on RangeConfiguration { friendlyName { value { text } } }
+        ... on ModeConfiguration {
+          friendlyName { value { text } }
+          modeOptions { value modeResources { friendlyName { value { text } } } }
+        }
+        ... on HvacConfiguration { numberOfFanStage }
       }
     }
   }

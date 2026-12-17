@@ -66,6 +66,9 @@
     "unknown_previous_mode": {
       "message": "The thermostat is in Eco mode and its previous mode is not known yet. Choose heat, cool or heat/cool instead."
     },
+    "fan_mode_unavailable": {
+      "message": "The thermostat is not reporting this fan mode right now."
+    },
     "single_setpoint_in_auto": {
       "message": "The thermostat is in heat/cool mode. Set the low and high temperatures instead of a single target."
     },

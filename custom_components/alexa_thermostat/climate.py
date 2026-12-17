@@ -26,6 +26,7 @@ from .api import (
     AlexaAuthError,
     AlexaCommandError,
     AlexaError,
+    FanMode,
     Operation,
     Temperature,
     TemperatureScale,
@@ -178,6 +179,28 @@ class AlexaThermostatClimate(CoordinatorEntity[AlexaThermostatCoordinator], Clim
         return PRESET_ECO if state.mode == ThermostatMode.ECO else PRESET_NONE
 
     @property
+    def supported_features(self) -> ClimateEntityFeature:
+        """Return the features, with fan mode only when a fan is wired."""
+        features = self._attr_supported_features
+        if self._state and self._state.has_fan_control:
+            features |= ClimateEntityFeature.FAN_MODE
+        return features
+
+    @property
+    def fan_modes(self) -> list[str] | None:
+        """Return the fan modes the thermostat offers (on, auto, circulate)."""
+        state = self._state
+        if state is None or not state.has_fan_control:
+            return None
+        return [mode.value.lower() for mode in state.fan_mode_options]
+
+    @property
+    def fan_mode(self) -> str | None:
+        """Return the fan mode."""
+        state = self._state
+        return state.fan_mode.value.lower() if state and state.fan_mode else None
+
+    @property
     def _alexa_mode(self) -> ThermostatMode | None:
         """Return the active mode, with ECO reported as the last real mode."""
         state = self._state
@@ -248,6 +271,17 @@ class AlexaThermostatClimate(CoordinatorEntity[AlexaThermostatCoordinator], Clim
             )
         await self._run(self.coordinator.client.async_set_mode(self._device, target))
         self.coordinator.apply_optimistic(self._device.endpoint_id, mode=target)
+
+    async def async_set_fan_mode(self, fan_mode: str) -> None:
+        """Set the fan mode. Home Assistant only passes values from fan_modes."""
+        target = FanMode(fan_mode.upper())
+        state = self._state
+        if state is None or target not in state.fan_mode_options:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="fan_mode_unavailable"
+            )
+        await self._run(self.coordinator.client.async_set_fan_mode(self._device, state, target))
+        self.coordinator.apply_optimistic(self._device.endpoint_id, fan_mode=target)
 
     async def async_set_temperature(self, **kwargs: Any) -> None:
         """Set one setpoint, or both in heat/cool mode."""

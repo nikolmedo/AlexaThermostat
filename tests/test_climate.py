@@ -9,6 +9,8 @@ from unittest.mock import MagicMock
 from homeassistant.components.climate import (
     ATTR_CURRENT_HUMIDITY,
     ATTR_CURRENT_TEMPERATURE,
+    ATTR_FAN_MODE,
+    ATTR_FAN_MODES,
     ATTR_HVAC_MODE,
     ATTR_PRESET_MODE,
     ATTR_TARGET_TEMP_HIGH,
@@ -16,6 +18,7 @@ from homeassistant.components.climate import (
     DOMAIN as CLIMATE_DOMAIN,
     PRESET_ECO,
     PRESET_NONE,
+    SERVICE_SET_FAN_MODE,
     SERVICE_SET_HVAC_MODE,
     SERVICE_SET_PRESET_MODE,
     SERVICE_SET_TEMPERATURE,
@@ -37,6 +40,7 @@ from pytest_homeassistant_custom_component.common import (
 from custom_components.alexa_thermostat.api import (
     AlexaCommandError,
     AlexaConnectionError,
+    FanMode,
     Temperature,
     TemperatureScale,
     ThermostatMode,
@@ -337,3 +341,39 @@ async def test_eco_with_unknown_previous_mode(
 
     await _call(hass, SERVICE_TURN_ON)
     assert mock_client.async_set_mode.call_args.args[1] is ThermostatMode.AUTO
+
+
+async def test_fan_mode(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_auth: MagicMock,
+    mock_client: MagicMock,
+) -> None:
+    """The fan modes of the Alexa app are offered and can be set."""
+    fan = parse_thermostat_state(load_fixture("state_fan.json"))
+    await _setup_with_state(hass, mock_config_entry, mock_client, fan)
+
+    attributes = hass.states.get(ENTITY_ID).attributes
+    assert attributes[ATTR_FAN_MODES] == ["on", "auto", "circulate"]
+    assert attributes[ATTR_FAN_MODE] == "on"
+    assert attributes[ATTR_CURRENT_HUMIDITY] == 35
+
+    await _call(hass, SERVICE_SET_FAN_MODE, **{ATTR_FAN_MODE: "circulate"})
+    assert mock_client.async_set_fan_mode.call_args.args[2] is FanMode.CIRCULATE
+    assert hass.states.get(ENTITY_ID).attributes[ATTR_FAN_MODE] == "circulate"
+
+
+async def test_no_fan_mode_without_fan_wire(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_auth: MagicMock,
+    mock_client: MagicMock,
+) -> None:
+    """Without a fan wire the fan mode is hidden and cannot be set."""
+    fan = parse_thermostat_state(load_fixture("state_fan.json"))
+    await _setup_with_state(hass, mock_config_entry, mock_client, fan.evolve(fan_stages=0))
+
+    assert ATTR_FAN_MODES not in hass.states.get(ENTITY_ID).attributes
+    with pytest.raises(HomeAssistantError):
+        await _call(hass, SERVICE_SET_FAN_MODE, **{ATTR_FAN_MODE: "auto"})
+    mock_client.async_set_fan_mode.assert_not_awaited()

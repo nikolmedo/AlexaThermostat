@@ -10,6 +10,7 @@ from typing import Any
 
 from .exceptions import AlexaApiError, AlexaCommandError
 from .models import (
+    FanMode,
     Operation,
     Temperature,
     TemperatureScale,
@@ -23,6 +24,13 @@ THERMOSTAT_CATEGORY = "THERMOSTAT"
 # its friendly name, which Amazon localizes per region ("Indoor humidity",
 # "Luftfeuchtigkeit", "Humidité", ...). Match by keyword, best effort.
 HUMIDITY_KEYWORDS = ("humid", "feucht", "humed", "umid", "vochtig", "湿度")
+# The fan mode is a generic "mode" feature, also identified by its localized name.
+FAN_KEYWORDS = ("fan", "ventil", "lüfter", "ventola", "ファン")
+# What each option of the Amazon Smart Thermostat's "Fan Mode" means. The
+# option names are localized, so the English name is tried first and the option
+# value is the fallback.
+FAN_OPTION_NAMES = {"on": FanMode.ON, "auto": FanMode.AUTO, "circulate": FanMode.CIRCULATE}
+FAN_OPTION_VALUES = {"1": FanMode.ON, "2": FanMode.AUTO, "3": FanMode.CIRCULATE}
 
 
 def raise_for_graphql_errors(response: dict[str, Any]) -> None:
@@ -78,10 +86,16 @@ def parse_thermostat_state(response: dict[str, Any]) -> ThermostatState:
     values: dict[str, Any] = {}
     for feature in features:
         feature_name = feature.get("name")
+        if feature_name == "mode" and _name_contains(feature, FAN_KEYWORDS):
+            _read_fan_mode(feature, values)
+        elif feature_name == "hvac":
+            stages = _number(_dig(feature, "configuration", "numberOfFanStage"))
+            values["fan_stages"] = int(stages or 0)
         for prop in feature.get("properties") or []:
             _read_property(feature, feature_name, prop, values)
 
-    if not values:
+    # The fan wiring alone is not a state.
+    if not values.keys() - {"fan_stages"}:
         raise AlexaApiError("State not available")
     return ThermostatState(**values)
 
@@ -122,10 +136,33 @@ def _read_property(
         values["mode"] = _mode(raw)
     elif feature_name == "power" and (power := prop.get("powerStateValue")):
         values["power_on"] = power == "ON"
-    elif feature_name == "range" and _is_humidity(feature):
-        humidity = _number(_dig(prop, "rangeValue", "value"))
+    elif name == "relativeHumidity":
+        # The Amazon Smart Thermostat has a dedicated humiditySensor feature.
+        humidity = _number(_dig(prop, "relativeHumidityValue", "value"))
         if humidity is not None:
             values["humidity"] = humidity
+    elif feature_name == "range" and _name_contains(feature, HUMIDITY_KEYWORDS):
+        humidity = _number(_dig(prop, "rangeValue", "value"))
+        if humidity is not None:
+            values.setdefault("humidity", humidity)
+
+
+def _read_fan_mode(feature: dict[str, Any], values: dict[str, Any]) -> None:
+    options: dict[FanMode, str] = {}
+    for option in _dig(feature, "configuration", "modeOptions") or []:
+        value = str(_dig(option, "value"))
+        label = str(_dig(option, "modeResources", "friendlyName", "value", "text"))
+        mode = FAN_OPTION_NAMES.get(label.casefold()) or FAN_OPTION_VALUES.get(value)
+        if mode is not None:
+            options[mode] = value
+    if not options:
+        return
+    values["fan_mode_options"] = options
+    values["fan_mode_instance"] = feature.get("instance")
+    modes = {value: mode for mode, value in options.items()}
+    for prop in feature.get("properties") or []:
+        if (mode := modes.get(str(_dig(prop, "modeValue", "value")))) is not None:
+            values["fan_mode"] = mode
 
 
 def _temperature(prop: dict[str, Any]) -> Temperature | None:
@@ -147,12 +184,12 @@ def _mode(raw: str) -> ThermostatMode | None:
         return None
 
 
-def _is_humidity(feature: dict[str, Any]) -> bool:
+def _name_contains(feature: dict[str, Any], keywords: tuple[str, ...]) -> bool:
     name = _dig(feature, "configuration", "friendlyName", "value", "text")
     if not isinstance(name, str):
         return False
     lowered = name.casefold()
-    return any(keyword in lowered for keyword in HUMIDITY_KEYWORDS)
+    return any(keyword in lowered for keyword in keywords)
 
 
 def _number(value: Any) -> float | None:

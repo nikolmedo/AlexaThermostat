@@ -21,6 +21,7 @@ from .exceptions import (
     AlexaInvalidOtpSecret,
 )
 from .models import (
+    FanMode,
     Operation,
     Temperature,
     TemperatureScale,
@@ -39,6 +40,7 @@ __all__ = [
     "AlexaInvalidOtpSecret",
     "AlexaSignInProxy",
     "AlexaThermostatClient",
+    "FanMode",
     "Operation",
     "Temperature",
     "TemperatureScale",
