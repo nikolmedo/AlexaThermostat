@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 import logging
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -20,8 +20,18 @@ from .api import (
     AlexaThermostatClient,
     ThermostatDevice,
     ThermostatState,
+    WeeklySchedule,
 )
-from .const import COMMAND_SETTLE_DELAY, CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL, DOMAIN
+from .const import (
+    COMMAND_SETTLE_DELAY,
+    CONF_SCAN_INTERVAL,
+    DEFAULT_SCAN_INTERVAL,
+    DOMAIN,
+    SCHEDULE_REFRESH_INTERVAL,
+)
+
+if TYPE_CHECKING:
+    from .vacation import VacationSettings
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -69,6 +79,11 @@ class AlexaThermostatCoordinator(DataUpdateCoordinator[dict[str, ThermostatState
         self.client = client
         self.devices = {device.endpoint_id: device for device in devices}
         self._pending: dict[str, _PendingChange] = {}
+        # Weekly schedules, read only for thermostats that report a schedule.
+        self.schedules: dict[str, WeeklySchedule] = {}
+        self._schedule_read_at: dict[str, datetime] = {}
+        # Vacation settings kept by Home Assistant (see vacation.py).
+        self.vacations: dict[str, VacationSettings] = {}
 
     async def _async_update_data(self) -> dict[str, ThermostatState]:
         states: dict[str, ThermostatState] = {}
@@ -85,6 +100,8 @@ class AlexaThermostatCoordinator(DataUpdateCoordinator[dict[str, ThermostatState
                 errors.append(err)
                 continue
             states[endpoint_id] = self._merge_pending(endpoint_id, fetched)
+            if fetched.schedule_enabled is not None:
+                await self._refresh_schedule_if_stale(endpoint_id)
         if errors and not states:
             raise UpdateFailed(str(errors[0])) from errors[0]
         return states
@@ -113,3 +130,30 @@ class AlexaThermostatCoordinator(DataUpdateCoordinator[dict[str, ThermostatState
             del self._pending[endpoint_id]
             return fetched
         return fetched.evolve(**pending.changes)
+
+    async def _refresh_schedule_if_stale(self, endpoint_id: str) -> None:
+        read_at = self._schedule_read_at.get(endpoint_id)
+        if read_at is not None and dt_util.utcnow() - read_at < SCHEDULE_REFRESH_INTERVAL:
+            return
+        try:
+            await self.async_read_schedule(endpoint_id)
+        except AlexaAuthError as err:
+            raise ConfigEntryAuthFailed(str(err)) from err
+        except AlexaError as err:
+            # The schedule is optional: keep the last copy and try again next poll.
+            _LOGGER.debug("Could not read the schedule of %s: %s", endpoint_id, err)
+
+    async def async_read_schedule(self, endpoint_id: str) -> WeeklySchedule:
+        """Read the weekly schedule from Alexa and cache it."""
+        schedule = await self.client.async_get_weekly_schedule(self.devices[endpoint_id])
+        self.store_schedule(endpoint_id, schedule)
+        return schedule
+
+    def store_schedule(self, endpoint_id: str, schedule: WeeklySchedule) -> None:
+        """Cache a schedule that was read or successfully written."""
+        changed = self.schedules.get(endpoint_id) != schedule
+        self.schedules[endpoint_id] = schedule
+        self._schedule_read_at[endpoint_id] = dt_util.utcnow()
+        if changed and self.data is not None:
+            # Entities that show the schedule (the Schedule switch) re-render.
+            self.async_update_listeners()

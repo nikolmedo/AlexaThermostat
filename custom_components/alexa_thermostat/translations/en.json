@@ -77,6 +77,90 @@
     },
     "cannot_connect": {
       "message": "Could not reach Alexa: {error}"
+    },
+    "preset_not_in_schedule": {
+      "message": "The thermostat's weekly schedule has no {preset} period, so there are no {preset} temperatures to apply. Add one with the set_schedule action or in the Alexa app."
+    },
+    "preset_needs_active_mode": {
+      "message": "Choose heat, cool or heat/cool before applying a schedule preset."
+    },
+    "duplicate_schedule_time": {
+      "message": "{day} has two schedule entries with the same start time."
+    },
+    "too_many_schedule_entries": {
+      "message": "{day} has more schedule entries than the thermostat allows ({limit})."
+    },
+    "schedule_low_above_high": {
+      "message": "A {day} schedule entry has its low temperature above its high temperature."
+    },
+    "unsupported_fan_mode": {
+      "message": "The thermostat does not offer the {fan_mode} fan mode."
+    }
+  },
+  "entity": {
+    "climate": {
+      "thermostat": {
+        "state_attributes": {
+          "fan_mode": {
+            "state": {
+              "on": "On",
+              "auto": "Auto",
+              "circulate": "Circulate"
+            }
+          }
+        }
+      }
+    },
+    "number": {
+      "active_brightness": {
+        "name": "Display brightness"
+      },
+      "inactive_brightness": {
+        "name": "Idle display brightness"
+      },
+      "vacation_heat": {
+        "name": "Vacation heat temperature"
+      },
+      "vacation_cool": {
+        "name": "Vacation cool temperature"
+      }
+    },
+    "sensor": {
+      "schedule_period": {
+        "name": "Schedule period",
+        "state": {
+          "home": "Home",
+          "away": "Away",
+          "sleep": "Sleep"
+        }
+      }
+    },
+    "switch": {
+      "schedule": {
+        "name": "Schedule"
+      },
+      "adaptive_recovery": {
+        "name": "Adaptive recovery"
+      },
+      "vacation": {
+        "name": "Vacation"
+      }
+    }
+  },
+  "services": {
+    "get_schedule": {
+      "name": "Get schedule",
+      "description": "Returns the thermostat's weekly schedule. Temperatures are in the unit Home Assistant is set to."
+    },
+    "set_schedule": {
+      "name": "Set schedule",
+      "description": "Replaces the schedule entries of the weekdays you list; days you leave out keep their entries. Temperatures are in the unit Home Assistant is set to.",
+      "fields": {
+        "days": {
+          "name": "Days",
+          "description": "Weekdays (monday to sunday), each with a list of entries: time (HH:MM), low and high temperatures, and optionally activity (home, away, sleep) and fan_mode (on, auto, circulate). An empty list clears the day."
+        }
+      }
     }
   }
 }

@@ -9,10 +9,26 @@ from typing import Any, Protocol
 from aiohttp import ClientError, ClientSession, ClientTimeout
 
 from .exceptions import AlexaAuthError, AlexaConnectionError
-from .models import Operation, Temperature, ThermostatDevice, ThermostatMode, ThermostatState
-from .parser import parse_thermostat_state, parse_thermostats, raise_for_command_errors
+from .models import (
+    WEEKDAYS,
+    Operation,
+    RangeSetting,
+    ScheduleEntry,
+    Temperature,
+    ThermostatDevice,
+    ThermostatMode,
+    ThermostatState,
+    WeeklySchedule,
+)
+from .parser import (
+    parse_thermostat_state,
+    parse_thermostats,
+    parse_weekly_schedule,
+    raise_for_command_errors,
+)
 from .queries import (
     ENDPOINTS_QUERY,
+    GET_WEEKLY_SCHEDULE_MUTATION,
     GRAPHQL_PATH,
     SET_ENDPOINT_FEATURES_MUTATION,
     THERMOSTAT_STATE_QUERY,
@@ -23,6 +39,9 @@ _LOGGER = logging.getLogger(__name__)
 REQUEST_TIMEOUT = ClientTimeout(total=20)
 THERMOSTAT_FEATURE = "thermostat"
 POWER_FEATURE = "power"
+SCHEDULE_FEATURE = "thermostatSchedule"
+RANGE_FEATURE = "range"
+MODE_FEATURE = "mode"
 
 # The Alexa app identity sent to the GraphQL API. Since 2026-11-19 Amazon
 # answers HTTP 403 to the older agent alexapy logs in with
@@ -57,6 +76,39 @@ def setpoint_payload(temperature: Temperature) -> dict[str, Any]:
         "value": int(value) if value.is_integer() else value,
         "scale": temperature.scale.value,
     }
+
+
+def _number(value: float) -> int | float:
+    value = round(float(value), 1)
+    return int(value) if value.is_integer() else value
+
+
+def weekly_schedule_payload(schedule: WeeklySchedule) -> dict[str, Any]:
+    """Build a setWeeklySchedule payload.
+
+    Alexa reads the activity as ``activityType.activityType`` but only accepts
+    ``activityType.type`` on writes (the Alexa.ThermostatController.Schedule
+    directive shape). Setpoints are plain numbers in ``temperatureScale``.
+    """
+
+    def entry(item: ScheduleEntry) -> dict[str, Any]:
+        out: dict[str, Any] = {
+            "startTimeInMinutes": item.start_minutes,
+            "setpoints": {
+                "lowerSetpoint": _number(item.lower),
+                "upperSetpoint": _number(item.upper),
+            },
+        }
+        if item.fan_mode is not None:
+            out["fanSetting"] = {"mode": item.fan_mode.value}
+        if item.activity is not None:
+            out["activityType"] = {"type": item.activity.value}
+        return out
+
+    weekly: dict[str, Any] = {"temperatureScale": schedule.scale.value}
+    for weekday, entries in zip(WEEKDAYS, schedule.days, strict=True):
+        weekly[weekday] = [entry(item) for item in entries]
+    return {"weeklySchedule": weekly}
 
 
 class AlexaThermostatClient:
@@ -117,20 +169,69 @@ class AlexaThermostatClient:
         """Turn the thermostat off through the power feature."""
         await self._command(device, POWER_FEATURE, Operation.TURN_OFF)
 
+    async def async_get_weekly_schedule(self, device: ThermostatDevice) -> WeeklySchedule:
+        """Return the weekly schedule stored on the thermostat."""
+        request = _request(device, SCHEDULE_FEATURE, Operation.GET_WEEKLY_SCHEDULE)
+        response = await self._graphql(
+            GET_WEEKLY_SCHEDULE_MUTATION, {"featureControlRequests": [request]}
+        )
+        return parse_weekly_schedule(response)
+
+    async def async_set_weekly_schedule(
+        self, device: ThermostatDevice, schedule: WeeklySchedule
+    ) -> None:
+        """Replace the whole weekly schedule."""
+        await self._command(
+            device,
+            SCHEDULE_FEATURE,
+            Operation.SET_WEEKLY_SCHEDULE,
+            weekly_schedule_payload(schedule),
+        )
+
+    async def async_set_schedule_enabled(self, device: ThermostatDevice, enabled: bool) -> None:
+        """Turn the weekly schedule on or off (off holds the current setpoints)."""
+        await self._command(
+            device, SCHEDULE_FEATURE, Operation.SET_SCHEDULE_STATE, {"scheduleEnabled": enabled}
+        )
+
+    async def async_set_adaptive_recovery(self, device: ThermostatDevice, enabled: bool) -> None:
+        """Turn adaptive recovery (pre-heating/cooling before a period) on or off."""
+        await self._command(
+            device,
+            SCHEDULE_FEATURE,
+            Operation.SET_ADAPTIVE_RECOVERY,
+            {"adaptiveRecoveryEnabled": enabled},
+        )
+
+    async def async_set_range_value(
+        self, device: ThermostatDevice, setting: RangeSetting, value: float
+    ) -> None:
+        """Set a generic range feature, for example the display brightness."""
+        await self._command(
+            device,
+            RANGE_FEATURE,
+            Operation.SET_RANGE_VALUE,
+            {"rangeValue": _number(value)},
+            instance=setting.instance,
+        )
+
+    async def async_set_fan_mode(
+        self, device: ThermostatDevice, instance: str, option_value: str
+    ) -> None:
+        """Set the fan mode feature to one of its option values ("1", "2", ...)."""
+        await self._command(
+            device, MODE_FEATURE, Operation.SET_MODE, {"mode": option_value}, instance=instance
+        )
+
     async def _command(
         self,
         device: ThermostatDevice,
         feature: str,
         operation: Operation,
         payload: dict[str, Any] | None = None,
+        instance: str | None = None,
     ) -> None:
-        request: dict[str, Any] = {
-            "endpointId": device.endpoint_id,
-            "featureName": feature,
-            "featureOperationName": operation.value,
-        }
-        if payload:
-            request["payload"] = payload
+        request = _request(device, feature, operation, payload, instance)
         response = await self._graphql(
             SET_ENDPOINT_FEATURES_MUTATION, {"featureControlRequests": [request]}
         )
@@ -181,3 +282,22 @@ class AlexaThermostatClient:
         if csrf := self._auth.csrf:
             headers["csrf"] = csrf
         return headers
+
+
+def _request(
+    device: ThermostatDevice,
+    feature: str,
+    operation: Operation,
+    payload: dict[str, Any] | None = None,
+    instance: str | None = None,
+) -> dict[str, Any]:
+    request: dict[str, Any] = {
+        "endpointId": device.endpoint_id,
+        "featureName": feature,
+        "featureOperationName": operation.value,
+    }
+    if instance is not None:
+        request["instance"] = instance
+    if payload:
+        request["payload"] = payload
+    return request

@@ -7,6 +7,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 
 from .api import AlexaAuth, AlexaAuthError, AlexaError, AlexaThermostatClient
+from .card import async_register_card
 from .const import CONF_AMAZON_DOMAIN, CONF_DEVICE_UUID, CONF_TOKENS
 from .coordinator import (
     AlexaThermostatConfigEntry,
@@ -14,7 +15,12 @@ from .coordinator import (
     AlexaThermostatData,
 )
 
-PLATFORMS: list[Platform] = [Platform.CLIMATE]
+PLATFORMS: list[Platform] = [
+    Platform.CLIMATE,
+    Platform.NUMBER,
+    Platform.SENSOR,
+    Platform.SWITCH,
+]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: AlexaThermostatConfigEntry) -> bool:
@@ -49,6 +55,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: AlexaThermostatConfigEnt
         raise
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    await async_register_card(hass)
     return True
 
 

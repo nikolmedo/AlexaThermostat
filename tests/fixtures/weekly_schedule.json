@@ -1,0 +1,214 @@
+{
+  "data": {
+    "setEndpointFeatures": {
+      "featureControlResponses": [
+        {
+          "endpointId": "amzn1.alexa.endpoint.thermostat-1",
+          "featureOperationName": "getWeeklySchedule",
+          "responsePayload": {
+            "weeklySchedule": {
+              "temperatureScale": "FAHRENHEIT",
+              "Monday": [
+                {
+                  "startTimeInMinutes": 420,
+                  "setpoints": {
+                    "lowerSetpoint": 68.0,
+                    "upperSetpoint": 80.0
+                  },
+                  "fanSetting": {
+                    "mode": "AUTO"
+                  },
+                  "activityType": {
+                    "activityType": "HOME"
+                  }
+                },
+                {
+                  "startTimeInMinutes": 1320,
+                  "setpoints": {
+                    "lowerSetpoint": 55.0,
+                    "upperSetpoint": 80.0
+                  },
+                  "fanSetting": {
+                    "mode": "AUTO"
+                  },
+                  "activityType": {
+                    "activityType": "SLEEP"
+                  }
+                }
+              ],
+              "Tuesday": [
+                {
+                  "startTimeInMinutes": 420,
+                  "setpoints": {
+                    "lowerSetpoint": 68.0,
+                    "upperSetpoint": 80.0
+                  },
+                  "fanSetting": {
+                    "mode": "AUTO"
+                  },
+                  "activityType": {
+                    "activityType": "HOME"
+                  }
+                },
+                {
+                  "startTimeInMinutes": 1320,
+                  "setpoints": {
+                    "lowerSetpoint": 55.0,
+                    "upperSetpoint": 80.0
+                  },
+                  "fanSetting": {
+                    "mode": "AUTO"
+                  },
+                  "activityType": {
+                    "activityType": "SLEEP"
+                  }
+                }
+              ],
+              "Wednesday": [
+                {
+                  "startTimeInMinutes": 420,
+                  "setpoints": {
+                    "lowerSetpoint": 68.0,
+                    "upperSetpoint": 80.0
+                  },
+                  "fanSetting": {
+                    "mode": "AUTO"
+                  },
+                  "activityType": {
+                    "activityType": "HOME"
+                  }
+                },
+                {
+                  "startTimeInMinutes": 1320,
+                  "setpoints": {
+                    "lowerSetpoint": 55.0,
+                    "upperSetpoint": 80.0
+                  },
+                  "fanSetting": {
+                    "mode": "AUTO"
+                  },
+                  "activityType": {
+                    "activityType": "SLEEP"
+                  }
+                }
+              ],
+              "Thursday": [
+                {
+                  "startTimeInMinutes": 420,
+                  "setpoints": {
+                    "lowerSetpoint": 68.0,
+                    "upperSetpoint": 80.0
+                  },
+                  "fanSetting": {
+                    "mode": "AUTO"
+                  },
+                  "activityType": {
+                    "activityType": "HOME"
+                  }
+                },
+                {
+                  "startTimeInMinutes": 1320,
+                  "setpoints": {
+                    "lowerSetpoint": 55.0,
+                    "upperSetpoint": 80.0
+                  },
+                  "fanSetting": {
+                    "mode": "AUTO"
+                  },
+                  "activityType": {
+                    "activityType": "SLEEP"
+                  }
+                }
+              ],
+              "Friday": [
+                {
+                  "startTimeInMinutes": 420,
+                  "setpoints": {
+                    "lowerSetpoint": 68.0,
+                    "upperSetpoint": 80.0
+                  },
+                  "fanSetting": {
+                    "mode": "AUTO"
+                  },
+                  "activityType": {
+                    "activityType": "HOME"
+                  }
+                },
+                {
+                  "startTimeInMinutes": 1320,
+                  "setpoints": {
+                    "lowerSetpoint": 55.0,
+                    "upperSetpoint": 80.0
+                  },
+                  "fanSetting": {
+                    "mode": "AUTO"
+                  },
+                  "activityType": {
+                    "activityType": "SLEEP"
+                  }
+                }
+              ],
+              "Saturday": [
+                {
+                  "startTimeInMinutes": 420,
+                  "setpoints": {
+                    "lowerSetpoint": 68.0,
+                    "upperSetpoint": 80.0
+                  },
+                  "fanSetting": {
+                    "mode": "AUTO"
+                  },
+                  "activityType": {
+                    "activityType": "HOME"
+                  }
+                },
+                {
+                  "startTimeInMinutes": 1320,
+                  "setpoints": {
+                    "lowerSetpoint": 55.0,
+                    "upperSetpoint": 80.0
+                  },
+                  "fanSetting": {
+                    "mode": "AUTO"
+                  },
+                  "activityType": {
+                    "activityType": "SLEEP"
+                  }
+                }
+              ],
+              "Sunday": [
+                {
+                  "startTimeInMinutes": 420,
+                  "setpoints": {
+                    "lowerSetpoint": 68.0,
+                    "upperSetpoint": 80.0
+                  },
+                  "fanSetting": {
+                    "mode": "AUTO"
+                  },
+                  "activityType": {
+                    "activityType": "HOME"
+                  }
+                },
+                {
+                  "startTimeInMinutes": 1320,
+                  "setpoints": {
+                    "lowerSetpoint": 55.0,
+                    "upperSetpoint": 80.0
+                  },
+                  "fanSetting": {
+                    "mode": "AUTO"
+                  },
+                  "activityType": {
+                    "activityType": "SLEEP"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "errors": []
+    }
+  }
+}
