@@ -4,6 +4,10 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+  # Alexa Media Player can upgrade the shared alexapy at any time: find out weekly
+  # whether its newest release still works here.
+  schedule:
+    - cron: "17 6 * * 1"
 
 permissions:
   contents: read
@@ -29,8 +33,13 @@ jobs:
         run: ruff format --check .
 
   pytest:
-    name: Pytest
+    name: Pytest (${{ matrix.alexapy }} alexapy)
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # "minimum" is the pin in requirements_test.txt, the oldest the manifest accepts.
+        alexapy: [minimum, latest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
@@ -46,6 +55,13 @@ jobs:
       # The test harness still pins 2026.10.4, older than the minimum in hacs.json.
       - name: Install the supported Home Assistant version
         run: pip install homeassistant==2026.12.2
+
+      - name: Install the newest alexapy
+        if: matrix.alexapy == 'latest'
+        run: pip install --upgrade alexapy
+
+      - name: Show the alexapy version
+        run: pip show alexapy
 
       - name: Run tests
         run: python scripts/run_tests.py tests -v

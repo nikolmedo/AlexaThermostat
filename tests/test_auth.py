@@ -31,6 +31,7 @@ def alexa_login() -> Generator[MagicMock]:
     with patch("custom_components.alexa_thermostat.api.auth.AlexaLogin") as login_cls:
         login = login_cls.return_value
         login.login = AsyncMock()
+        login.refresh_access_token = AsyncMock(return_value=False)
         login.close = AsyncMock()
         login.status = {}
         login.uuid = "uuid-1"
