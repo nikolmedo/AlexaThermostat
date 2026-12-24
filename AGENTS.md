@@ -34,6 +34,7 @@ custom_components/alexa_thermostat/
 tests/                 pytest + pytest-homeassistant-custom-component
   fixtures/*.json      Real-shaped GraphQL responses used by every test layer
 scripts/generate_icon.py  Regenerates brand/ and assets/ PNGs with Pillow
+scripts/run_tests.py  Runs pytest on Home Assistant 2026.12; temporary, see its docstring
 .github/workflows/     validate.yml (HACS action + hassfest), tests.yml (ruff + pytest)
 ```
 
@@ -176,6 +177,12 @@ rejects a command** (for example `{"errors": [{"code": "BAD_REQUEST"}]}`), so
 - **Never add `authcaptureproxy` to the manifest `loggers`.** At debug level it logs posted form
   fields (the Amazon password) and session cookies, and "Enable debug logging" plus a public
   issue would leak them.
+- **The proxy uses its own `httpx.AsyncClient`** (`proxy_view._create_client`), not Home Assistant's
+  `create_async_httpx_client`: that helper's clients log a warning when they are closed, and the
+  proxy closes its client after every sign-in. Since 2026.11 Home Assistant aliases `httpx` to
+  `httpx2` process-wide, so `import httpx` is `httpx2` at runtime.
+- **Climate temperatures use the `native_*` members** (Home Assistant 2026.11, the minimum in
+  `hacs.json`). The names without the prefix stop working in 2027.11.
 - **The proxy is built on the first browser request**, from that request's origin, because
   authcaptureproxy rewrites Amazon's links with the base URL it was built with.
 - **The external step URL must be absolute.** The frontend opens it with `window.open` only after
@@ -211,7 +218,8 @@ or CI. Python 3.14 is required by the pinned Home Assistant version.
 ```bash
 python -m venv .venv && . .venv/bin/activate
 pip install -r requirements_test.txt
-python -m pytest tests -q          # full suite, about 3 seconds
+pip install homeassistant==2026.12.2  # the test harness still pins 2026.10.4
+python scripts/run_tests.py tests -q   # full suite, about 20 seconds
 ruff check . && ruff format --check .
 python scripts/generate_icon.py    # only when changing the icon (needs Pillow)
 ```

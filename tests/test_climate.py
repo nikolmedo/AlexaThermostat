@@ -42,6 +42,7 @@ from custom_components.alexa_thermostat.api import (
     ThermostatMode,
 )
 from custom_components.alexa_thermostat.api.parser import parse_thermostat_state
+from custom_components.alexa_thermostat.climate import AlexaThermostatClimate
 
 from .conftest import load_fixture
 
@@ -337,3 +338,19 @@ async def test_eco_with_unknown_previous_mode(
 
     await _call(hass, SERVICE_TURN_ON)
     assert mock_client.async_set_mode.call_args.args[1] is ThermostatMode.AUTO
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "temperature_unit",
+        "current_temperature",
+        "target_temperature",
+        "target_temperature_low",
+        "target_temperature_high",
+    ],
+)
+def test_temperatures_use_native_members(name: str) -> None:
+    """Home Assistant 2027.11 stops reading the names without the native_ prefix."""
+    assert f"native_{name}" in vars(AlexaThermostatClimate)
+    assert name not in vars(AlexaThermostatClimate)
