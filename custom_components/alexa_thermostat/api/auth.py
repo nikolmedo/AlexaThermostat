@@ -202,12 +202,19 @@ class AlexaAuth:
             raise AlexaAuthError("No refresh token stored")
         try:
             await self._login.login()
+            if self._login.status.get("login_successful"):
+                return
+            # Newer alexapy versions swallow network errors during the login and
+            # just report it as failed. Ask for a token again to see the error, so
+            # a short outage retries later instead of asking for a new sign-in.
+            await self._login.refresh_access_token()
         except AlexapyConnectionError as err:
             raise AlexaConnectionError(str(err)) from err
         except AlexapyLoginError as err:
             raise AlexaAuthError(str(err)) from err
-        if not self._login.status.get("login_successful"):
-            raise AlexaAuthError("Refresh token was rejected")
+        except (ClientError, TimeoutError) as err:
+            raise AlexaConnectionError(str(err) or type(err).__name__) from err
+        raise AlexaAuthError("Refresh token was rejected")
 
     async def async_close(self) -> None:
         """Close the alexapy session."""

@@ -32,6 +32,7 @@ custom_components/alexa_thermostat/
   translations/en.json All UI strings. There is no strings.json on purpose (Marketplace rule).
   brand/icon.png       256px icon, icon@2x.png 512px. Generated, see scripts/generate_icon.py
 tests/                 pytest + pytest-homeassistant-custom-component
+  test_alexapy_contract.py  Real alexapy on a fake HTTP layer; other tests mock AlexaLogin
   fixtures/*.json      Real-shaped GraphQL responses used by every test layer
 scripts/generate_icon.py  Regenerates brand/ and assets/ PNGs with Pillow
 scripts/run_tests.py  Runs pytest on Home Assistant 2026.12; temporary, see its docstring
@@ -139,6 +140,16 @@ rejects a command** (for example `{"errors": [{"code": "BAD_REQUEST"}]}`), so
   do not use. `AlexaAuth.csrf` reads it from the cookie jar.
 - **Do not use `AlexaAPI._static_request`.** It returns `None` for most 4xx responses, which hides
   the exact errors this integration needs to surface.
+- **Never pin alexapy exactly, and never cap it.** Home Assistant has one alexapy for all
+  integrations and Alexa Media Player pins it with `==`. A second exact pin (or an upper bound it
+  outgrows) makes the two reinstall over each other on every start, which broke Alexa Media Player
+  (issue #15). The manifest only sets a minimum: the oldest version that works, not the newest, so
+  raise it only when the code needs it, together with the pin in `requirements_test.txt`. The price
+  is that any newer alexapy can arrive unannounced: CI runs the tests on the minimum and the latest
+  version, also weekly, and `tests/test_alexapy_contract.py` drives the real library.
+- **A failed login is not always a rejected token.** alexapy 1.40 swallows network errors in
+  `login()` and reports a plain failure, so `async_resume` repeats the token request to tell an
+  outage (retry) from a rejection (new sign-in).
 - **alexapy hardcodes the `alexa_media.` cookie file prefix.** `auth.isolate_storage` rewrites it to
   `alexa_thermostat.` so we never overwrite Alexa Media Player's cookies for the same account.
 - **The refresh token is bound to the device uuid.** Both are stored in the entry
@@ -209,6 +220,8 @@ Confirm these on hardware before relying on them, and update this list when you 
 - The `Power` fragment inside the state query (the plugin only uses it in discovery).
 - The browser sign-in with Home Assistant behind a reverse proxy or Nabu Casa remote access. It was
   tested end to end only on amazon.com with a local Home Assistant URL (v0.4.0-beta.3).
+- alexapy newer than 1.37.1 against Amazon. A user ran 1.37.1 (issue #15); 1.40.2 passed the
+  contract tests only.
 
 ## Commands
 

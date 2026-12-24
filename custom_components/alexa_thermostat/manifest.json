@@ -16,7 +16,7 @@
     "alexapy"
   ],
   "requirements": [
-    "alexapy==1.33.0"
+    "alexapy>=1.33.0"
   ],
   "version": "0.5.0"
 }
