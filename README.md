@@ -45,7 +45,7 @@ standard thermostat card, automations, voice assistants and history.
 
 ## Requirements
 
-- Home Assistant **2026.3** or newer.
+- Home Assistant **2026.11** or newer.
 - An Amazon Smart Thermostat (or another Alexa-connected thermostat) that you can control from
   the Alexa app.
 - The Amazon account email and password linked to that Alexa app.

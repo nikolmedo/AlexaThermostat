@@ -14,14 +14,13 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass, field
-from functools import partial
 import logging
 
 from aiohttp import web
 from homeassistant.components.http import KEY_HASS, HomeAssistantView
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.data_entry_flow import UnknownFlow
-from homeassistant.helpers.httpx_client import create_async_httpx_client
+from homeassistant.util.ssl import SSL_ALPN_HTTP11, client_context
 import httpx
 
 from .api import AlexaAuth, AlexaError, AlexaSignInProxy
@@ -92,6 +91,19 @@ def _pending_sign_in(hass: HomeAssistant, flow_id: str | None) -> PendingSignIn:
     return pending
 
 
+def _create_client() -> httpx.AsyncClient:
+    """Create the HTTP client of one sign-in, owned and closed by its proxy.
+
+    Clients from Home Assistant's own helper warn when they are closed, and this one
+    has to be closed after every sign-in.
+    """
+    return httpx.AsyncClient(
+        verify=client_context(alpn_protocols=SSL_ALPN_HTTP11),
+        follow_redirects=False,
+        timeout=PROXY_TIMEOUT,
+    )
+
+
 class AlexaSignInProxyView(HomeAssistantView):
     """Forward the browser's requests to Amazon's sign-in pages."""
 
@@ -116,13 +128,7 @@ class AlexaSignInProxyView(HomeAssistantView):
                         f"{origin}{start_url(flow_id)}",
                         start_url=start_url(flow_id),
                         return_url=f"{CALLBACK_PATH}?flow_id={flow_id}",
-                        session_factory=partial(
-                            create_async_httpx_client,
-                            hass,
-                            auto_cleanup=False,
-                            follow_redirects=False,
-                            timeout=PROXY_TIMEOUT,
-                        ),
+                        session_factory=_create_client,
                     )
             if hass.data[DATA_SIGN_INS].get(flow_id) is not pending:
                 # The sign-in was stopped while this request built the proxy.

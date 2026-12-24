@@ -21,6 +21,7 @@ from custom_components.alexa_thermostat.const import DOMAIN
 from custom_components.alexa_thermostat.proxy_view import (
     CALLBACK_PATH,
     DATA_SIGN_INS,
+    _create_client,
     async_start_sign_in,
     async_stop_sign_in,
 )
@@ -241,12 +242,12 @@ async def test_spoofed_host_never_leaves_amazon(
         fetched.append(request.url)
         return httpx.Response(200, text=SIGN_IN_PAGE, headers={"content-type": "text/html"})
 
-    def factory(hass: HomeAssistant, **kwargs) -> httpx.AsyncClient:
+    def factory() -> httpx.AsyncClient:
         return httpx.AsyncClient(transport=httpx.MockTransport(amazon))
 
     auth = AlexaAuth("amazon.com", "user@example.com", hass.config.path, password="pw")
     navigate = {"Sec-Fetch-Mode": "navigate"}
-    with patch("custom_components.alexa_thermostat.proxy_view.create_async_httpx_client", factory):
+    with patch("custom_components.alexa_thermostat.proxy_view._create_client", factory):
         url = async_start_sign_in(hass, FLOW_ID, auth)
         assert (await client.get(url, headers=navigate)).status == 200
         spoofed = await client.get(f"{url}/x", headers={**navigate, "Host": "169.254.169.254:80"})
@@ -256,6 +257,13 @@ async def test_spoofed_host_never_leaves_amazon(
     assert spoofed.status == 404
     assert fetched
     assert all(str(url.host).endswith("amazon.com") for url in fetched), fetched
+
+
+async def test_client_is_plain_httpx() -> None:
+    """Home Assistant's own clients warn when they are closed; this one must not."""
+    client = _create_client()
+    assert type(client) is httpx.AsyncClient
+    await client.aclose()
 
 
 def test_debug_logging_never_enables_authcaptureproxy() -> None:

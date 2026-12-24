@@ -113,7 +113,7 @@ class AlexaThermostatClimate(CoordinatorEntity[AlexaThermostatCoordinator], Clim
         return super().available and self._state is not None
 
     @property
-    def temperature_unit(self) -> str:
+    def native_temperature_unit(self) -> str:
         """Return the unit Alexa reports in, Home Assistant converts the rest."""
         if self._scale == TemperatureScale.FAHRENHEIT:
             return UnitOfTemperature.FAHRENHEIT
@@ -125,7 +125,7 @@ class AlexaThermostatClimate(CoordinatorEntity[AlexaThermostatCoordinator], Clim
         return 1.0 if self._scale == TemperatureScale.FAHRENHEIT else 0.5
 
     @property
-    def current_temperature(self) -> float | None:
+    def native_current_temperature(self) -> float | None:
         """Return the measured temperature."""
         return self._value((self._state or ThermostatState()).current_temperature)
 
@@ -135,7 +135,7 @@ class AlexaThermostatClimate(CoordinatorEntity[AlexaThermostatCoordinator], Clim
         return (self._state or ThermostatState()).humidity
 
     @property
-    def target_temperature(self) -> float | None:
+    def native_target_temperature(self) -> float | None:
         """Return the single setpoint (not used in heat/cool mode)."""
         state = self._state
         if state is None or self._alexa_mode == ThermostatMode.AUTO:
@@ -143,7 +143,7 @@ class AlexaThermostatClimate(CoordinatorEntity[AlexaThermostatCoordinator], Clim
         return self._value(state.target_setpoint)
 
     @property
-    def target_temperature_low(self) -> float | None:
+    def native_target_temperature_low(self) -> float | None:
         """Return the lower setpoint in heat/cool mode."""
         state = self._state
         if state is None or self._alexa_mode != ThermostatMode.AUTO:
@@ -151,7 +151,7 @@ class AlexaThermostatClimate(CoordinatorEntity[AlexaThermostatCoordinator], Clim
         return self._value(state.lower_setpoint)
 
     @property
-    def target_temperature_high(self) -> float | None:
+    def native_target_temperature_high(self) -> float | None:
         """Return the upper setpoint in heat/cool mode."""
         state = self._state
         if state is None or self._alexa_mode != ThermostatMode.AUTO:

@@ -43,5 +43,9 @@ jobs:
       - name: Install test dependencies
         run: pip install -r requirements_test.txt
 
+      # The test harness still pins 2026.10.4, older than the minimum in hacs.json.
+      - name: Install the supported Home Assistant version
+        run: pip install homeassistant==2026.12.2
+
       - name: Run tests
-        run: python -m pytest tests -v
+        run: python scripts/run_tests.py tests -v
